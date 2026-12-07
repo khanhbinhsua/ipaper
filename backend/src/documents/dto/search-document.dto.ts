@@ -7,6 +7,10 @@ export class SearchDocumentDto {
   @IsOptional() @IsString()
   keyword?: string;
 
+  // Tìm theo tên/username người tạo hồ sơ
+  @IsOptional() @IsString()
+  creator?: string;
+
   @IsOptional() @IsEnum(DocumentPriority)
   priority?: DocumentPriority;
 

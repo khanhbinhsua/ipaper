@@ -180,6 +180,14 @@ export class DocumentsService {
         }),
       );
     }
+    if (dto.creator) {
+      qb.andWhere(
+        new Brackets((w) => {
+          w.where('createdBy.fullName ILIKE :ck', { ck: `%${dto.creator}%` })
+            .orWhere('createdBy.username ILIKE :ck', { ck: `%${dto.creator}%` });
+        }),
+      );
+    }
     if (dto.priority) qb.andWhere('d.priority = :priority', { priority: dto.priority });
     if (dto.docType) qb.andWhere('d.docType = :docType', { docType: dto.docType });
     if (dto.status) qb.andWhere('d.status = :status', { status: dto.status });

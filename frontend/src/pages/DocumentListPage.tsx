@@ -28,6 +28,7 @@ const priorityLabels: Record<string, string> = {
 export default function DocumentListPage({ box }: { box: Box }) {
   const navigate = useNavigate();
   const [keyword, setKeyword] = useState('');
+  const [creator, setCreator] = useState('');
   const [priority, setPriority] = useState<string>();
   const [page, setPage] = useState(1);
 
@@ -35,7 +36,7 @@ export default function DocumentListPage({ box }: { box: Box }) {
     queryKey: ['documents', box, page],
     queryFn: async () => {
       const { data } = await api.get('/documents/search', {
-        params: { box, keyword, priority, page, pageSize: 10 },
+        params: { box, keyword, creator, priority, page, pageSize: 10 },
       });
       return data;
     },
@@ -97,6 +98,15 @@ export default function DocumentListPage({ box }: { box: Box }) {
             onChange={(e) => setKeyword(e.target.value)}
             style={{ width: 260 }}
             onPressEnter={() => refetch()}
+            allowClear
+          />
+          <Input
+            placeholder="Tên người tạo"
+            value={creator}
+            onChange={(e) => setCreator(e.target.value)}
+            style={{ width: 200 }}
+            onPressEnter={() => refetch()}
+            allowClear
           />
           <Select
             placeholder="Ưu tiên" allowClear style={{ width: 150 }}
