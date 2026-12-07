@@ -18,6 +18,13 @@ const priorityOptions = [
 
 interface HeldFile { uid: string; name: string; size: number; type: string; raw: File; }
 
+// Lấy thông báo lỗi dễ đọc từ lỗi axios/backend
+function errMsg(e: any): string {
+  const m = e?.response?.data?.message;
+  if (Array.isArray(m)) return m.join(', ');
+  return m || e?.message || 'Có lỗi xảy ra, vui lòng thử lại';
+}
+
 export default function CreateDocumentPage() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -57,7 +64,12 @@ export default function CreateDocumentPage() {
   const createMutation = useMutation({ mutationFn: (values: any) => api.post('/documents', values) });
   const updateMutation = useMutation({ mutationFn: (values: any) => api.patch(`/documents/${editId}`, values) });
 
-  // Tạo hồ sơ (hoặc cập nhật nếu đang sửa) + upload các file đính kèm mới
+  // Đang xử lý Lưu/Gửi (gồm cả upload file + gửi duyệt) — khoá nút để tránh bấm 2 lần tạo hồ sơ trùng
+  const [busy, setBusy] = useState(false);
+  // Hồ sơ đã được tạo ở lần bấm trước (nếu bước sau lỗi) → bấm lại sẽ cập nhật, không tạo mới
+  const [createdId, setCreatedId] = useState<string | undefined>(editId);
+
+  // Tạo hồ sơ (hoặc cập nhật nếu đã có) + upload các file đính kèm mới
   const persist = async () => {
     const values = await form.validateFields();
     const nextApproverIds = [values.approver2, values.approver3, values.approver4].filter(Boolean);
@@ -67,25 +79,57 @@ export default function CreateDocumentPage() {
     if (isEdit) {
       const { data } = await updateMutation.mutateAsync(payload);
       doc = data;
+    } else if (createdId) {
+      const { data } = await api.patch(`/documents/${createdId}`, payload);
+      doc = data;
     } else {
       const { data } = await createMutation.mutateAsync(payload);
       doc = data;
+      setCreatedId(doc.id);
     }
+    // Upload từng file; file nào xong thì bỏ khỏi danh sách để bấm lại không upload trùng
     for (const f of files) {
       const fd = new FormData();
       fd.append('file', f.raw);
-      await api.post(`/files/upload/${doc.id}`, fd);
+      try {
+        await api.post(`/files/upload/${doc.id}`, fd);
+      } catch (e) {
+        throw new Error(`Hồ sơ đã lưu nhưng tải file "${f.name}" thất bại: ${errMsg(e)}`);
+      }
+      setFiles((prev) => prev.filter((x) => x.uid !== f.uid));
     }
     return doc;
   };
 
-  const handleSaveDraft = async () => { await persist(); message.success('Đã lưu nháp'); navigate('/draft'); };
-  const handleSubmit = async () => {
+  // Chạy 1 thao tác với khoá nút + báo lỗi rõ ràng (trước đây lỗi bị nuốt, màn hình đứng im)
+  const run = async (fn: () => Promise<void>) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await fn();
+    } catch (e: any) {
+      if (e?.errorFields) return; // lỗi validate form — antd đã tô đỏ ô cần nhập
+      message.error(errMsg(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleSaveDraft = () => run(async () => {
+    await persist();
+    message.success('Đã lưu nháp');
+    navigate('/draft');
+  });
+  const handleSubmit = () => run(async () => {
     const doc = await persist();
-    await api.post(`/documents/${doc.id}/submit`);
+    try {
+      await api.post(`/documents/${doc.id}/submit`);
+    } catch (e) {
+      throw new Error(`Hồ sơ đã lưu nhưng gửi duyệt thất bại: ${errMsg(e)}`);
+    }
     message.success('Đã gửi duyệt hồ sơ');
     navigate('/outbox');
-  };
+  });
 
   const labelCol = { flex: '150px' };
   const wrapperCol = { flex: 1 };
@@ -187,8 +231,8 @@ export default function CreateDocumentPage() {
 
       {/* Nút thao tác — căn giữa */}
       <div style={{ display: 'flex', justifyContent: 'center', gap: 12, margin: '8px 0 28px' }}>
-        <Button danger type="primary" icon={<SaveOutlined />} onClick={handleSaveDraft} loading={createMutation.isPending}>Lưu</Button>
-        <Button type="primary" icon={<SendOutlined />} onClick={handleSubmit} loading={createMutation.isPending}>Gửi duyệt</Button>
+        <Button danger type="primary" icon={<SaveOutlined />} onClick={handleSaveDraft} loading={busy} disabled={busy}>Lưu</Button>
+        <Button type="primary" icon={<SendOutlined />} onClick={handleSubmit} loading={busy} disabled={busy}>Gửi duyệt</Button>
       </div>
 
       {/* File mẫu từ biểu mẫu — chỉ hiện khi tạo hồ sơ từ biểu mẫu và có file mẫu */}
