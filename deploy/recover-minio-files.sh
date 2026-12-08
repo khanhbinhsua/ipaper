@@ -20,8 +20,11 @@ info() { echo -e "${C}→${N} $1"; }
 die()  { echo -e "${R}✗ $1${N}" >&2; exit 1; }
 
 [ -f .env.prod ] || die "Không thấy .env.prod (hãy chạy trong thư mục ~/ipaper)"
-set -a; . ./.env.prod; set +a
-MINIO_USER="${MINIO_USER:-minioadmin}"
+# Đọc từng biến (không `source` cả file: dòng kiểu SMTP_FROM=iPaper <a@b> làm bash lỗi cú pháp)
+envget() { grep -E "^$1=" .env.prod | tail -1 | cut -d= -f2- | sed -e 's/^["'\'']//' -e 's/["'\'']$//' | tr -d '\r'; }
+MINIO_USER="$(envget MINIO_USER)"; MINIO_USER="${MINIO_USER:-minioadmin}"
+MINIO_PASS="$(envget MINIO_PASS)"
+MINIO_BUCKET="$(envget MINIO_BUCKET)"
 [ -n "${MINIO_PASS:-}" ] || die "MINIO_PASS trống trong .env.prod"
 BUCKET="${MINIO_BUCKET:-ipaper-files}"
 
