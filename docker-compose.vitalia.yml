@@ -1,0 +1,40 @@
+# ============================================================
+#  Override RIÊNG cho VPS Vitalia (host safeandsoul)
+#
+#  VPS này không dùng Caddy: iPaper chạy chung nginx của anonmed (safeandsoul.com).
+#  nginx gọi container theo tên qua mạng docker_anonmed-network, nên các container
+#  phải tự vào mạng đó mỗi lần được tạo lại (trước đây phải `docker network connect`
+#  bằng tay sau mỗi lần build, nếu quên → 502).
+#
+#  Dùng (trên VPS):
+#    alias dc='docker compose -f docker-compose.standalone.yml -f docker-compose.vitalia.yml --env-file .env.prod'
+#    git pull && dc up -d --build
+#
+#  KHÔNG dùng file này cho khách khác (họ chạy Caddy riêng, không có mạng anonmed).
+# ============================================================
+services:
+  # Cổng 80/443 đã thuộc nginx anonmed → không bao giờ chạy Caddy trên VPS này
+  caddy:
+    profiles: ["disabled"]
+
+  backend:
+    networks:
+      default: {}
+      anonmed: {}
+
+  frontend:
+    networks:
+      default: {}
+      anonmed: {}
+
+  minio:
+    networks:
+      default:
+        aliases: [ipaper-minio]
+      anonmed:
+        aliases: [ipaper-minio]
+
+networks:
+  anonmed:
+    external: true
+    name: docker_anonmed-network
