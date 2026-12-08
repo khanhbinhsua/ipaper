@@ -63,7 +63,7 @@ MINIO_IMG=$(docker images --format '{{.Repository}}:{{.Tag}}' | grep '^minio/min
 [ -n "$MINIO_IMG" ] || die "Máy không có image minio/minio nào để đọc dữ liệu cũ"
 info "Chạy MinIO tạm ($MINIO_IMG) ..."
 docker rm -f "$TMP" >/dev/null 2>&1 || true
-docker run -d --name "$TMP" --network "$NET" \
+docker run -d --name "$TMP" --network "$NET" --network-alias minio-old \
   -e MINIO_ROOT_USER="$MINIO_USER" -e MINIO_ROOT_PASSWORD="$MINIO_PASS" \
   -v "$OLD_VOL":/data "$MINIO_IMG" server /data >/dev/null
 trap 'docker rm -f "$TMP" >/dev/null 2>&1 || true' EXIT
@@ -74,7 +74,7 @@ docker logs "$TMP" 2>&1 | tail -5
 info "Chép bucket $BUCKET: MinIO cũ -> SeaweedFS (chỉ thêm, không xoá) ..."
 docker run --rm --network "$NET" \
   -e RCLONE_CONFIG_OLD_TYPE=s3 -e RCLONE_CONFIG_OLD_PROVIDER=Minio \
-  -e RCLONE_CONFIG_OLD_ENDPOINT="http://$TMP:9000" \
+  -e RCLONE_CONFIG_OLD_ENDPOINT="http://minio-old:9000" \
   -e RCLONE_CONFIG_OLD_ACCESS_KEY_ID="$MINIO_USER" -e RCLONE_CONFIG_OLD_SECRET_ACCESS_KEY="$MINIO_PASS" \
   -e RCLONE_CONFIG_NEW_TYPE=s3 -e RCLONE_CONFIG_NEW_PROVIDER=SeaweedFS \
   -e RCLONE_CONFIG_NEW_ENDPOINT="http://ipaper-minio:8333" \
@@ -84,7 +84,7 @@ docker run --rm --network "$NET" \
 info "Đếm số file mỗi bên:"
 docker run --rm --network "$NET" \
   -e RCLONE_CONFIG_OLD_TYPE=s3 -e RCLONE_CONFIG_OLD_PROVIDER=Minio \
-  -e RCLONE_CONFIG_OLD_ENDPOINT="http://$TMP:9000" \
+  -e RCLONE_CONFIG_OLD_ENDPOINT="http://minio-old:9000" \
   -e RCLONE_CONFIG_OLD_ACCESS_KEY_ID="$MINIO_USER" -e RCLONE_CONFIG_OLD_SECRET_ACCESS_KEY="$MINIO_PASS" \
   -e RCLONE_CONFIG_NEW_TYPE=s3 -e RCLONE_CONFIG_NEW_PROVIDER=SeaweedFS \
   -e RCLONE_CONFIG_NEW_ENDPOINT="http://ipaper-minio:8333" \
